@@ -102,6 +102,10 @@ describe('6-section Drive structure (Trang chủ, Giáo viên, Thành viên, L�
     expect(screen.getByRole('tab', { name: /Lớp 11/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Lớp 12/i })).toBeInTheDocument();
 
+    // Pure editorial home: NO "Khoảnh khắc mới nhất" feed clutter & NO author names
+    expect(screen.queryByText(/Khoảnh khắc mới nhất/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Quang Minh')).not.toBeInTheDocument();
+
     // Public isolation + zero emoji
     expect(screen.queryByText(/Đăng bài|Đăng nhập|Thêm giáo viên|Thêm thành viên|Admin/i)).not.toBeInTheDocument();
     expect(EMOJI_RE.test(container.textContent || '')).toBe(false);

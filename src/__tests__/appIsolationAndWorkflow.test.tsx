@@ -21,8 +21,9 @@ const mockPosts = [
   {
     id: 'p12',
     grade: 12,
+    title: 'Kỷ yếu cuối cấp',
     authorName: 'Minh',
-    momentLabel: 'Kỷ yếu',
+    momentLabel: 'Tháng 11',
     tag: 'Ảnh lớp',
     body: 'Kỷ niệm lớp 12',
     isSpoiler: false,
@@ -32,6 +33,7 @@ const mockPosts = [
   {
     id: 'p12-hidden',
     grade: 12,
+    title: 'Bài ẩn',
     authorName: 'Ẩn',
     tag: 'Nghịch phá',
     body: 'Bài bị admin ẩn khỏi trang công khai',
@@ -59,7 +61,7 @@ describe('App public isolation & hidden editorial portal (Review Focus #4 & #5)'
         if (String(url).includes('api.github.com/repos/')) {
           return Promise.resolve(new Response('{}', { status: 401 }));
         }
-        return Promise.resolve(new Response('{}', { status: 404 }));
+        return Promise.resolve(new Response('[]', { status: 200 }));
       })
     );
   });
@@ -68,9 +70,13 @@ describe('App public isolation & hidden editorial portal (Review Focus #4 & #5)'
     vi.unstubAllGlobals();
   });
 
-  it('shows pure magazine at / with Lớp 12 active, hides hidden posts, and leaks zero editor/admin UI or emojis', async () => {
+  it('shows pure magazine at / and Lớp 12 without author names, hides hidden posts, and leaks zero editor/admin UI or emojis', async () => {
+    const user = userEvent.setup();
     const { container } = render(<App />);
+    await waitFor(() => expect(screen.getByRole('tab', { name: /Lớp 12/i })).toBeInTheDocument());
+    await user.click(screen.getByRole('tab', { name: /Lớp 12/i }));
     await waitFor(() => expect(screen.getByText('Kỷ niệm lớp 12')).toBeInTheDocument());
+    expect(screen.queryByText('Minh')).not.toBeInTheDocument();
     expect(screen.queryByText('Bài bị admin ẩn khỏi trang công khai')).not.toBeInTheDocument();
     expect(screen.queryByText(/Đăng bài|Đăng nhập|Admin|Quản lý|Cổng biên tập/i)).not.toBeInTheDocument();
     expect(container.querySelector('a[href*="cong-bien-tap"]')).toBeNull();
@@ -88,7 +94,7 @@ describe('App public isolation & hidden editorial portal (Review Focus #4 & #5)'
     expect(sessionStorage.length).toBe(0);
   });
 
-  it('allows authorized local editor via hidden portal to publish a post into Lớp 10', async () => {
+  it('allows authorized local editor via hidden portal to publish an editorial article into Lớp 10 without entering an author name', async () => {
     const user = userEvent.setup();
     window.location.hash = '#/cong-bien-tap';
     render(<App />);
@@ -98,10 +104,11 @@ describe('App public isolation & hidden editorial portal (Review Focus #4 & #5)'
     await waitFor(() => expect(screen.getByRole('button', { name: /\+ Đăng bài/i })).toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: /\+ Đăng bài/i }));
     await user.selectOptions(screen.getByLabelText(/Chọn lớp/i), '10');
-    await user.type(screen.getByLabelText(/Tên hiển thị/i), 'Thảo');
+    await user.type(screen.getByLabelText(/Tiêu đề bài viết/i), 'Ngày đầu vào chuyên Hóa');
     await user.type(screen.getByLabelText(/Nội dung bài đăng/i), 'Bài mở hàng lớp 10');
     await user.click(screen.getByRole('button', { name: /Đăng bài ngay/i }));
 
-    await waitFor(() => expect(screen.getByText('Bài mở hàng lớp 10')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Ngày đầu vào chuyên Hóa')).toBeInTheDocument());
+    expect(screen.getByText('Bài mở hàng lớp 10')).toBeInTheDocument();
   });
 });

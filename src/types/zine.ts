@@ -28,7 +28,8 @@ export interface MediaItem {
 export interface Post {
   id: string;
   grade: Grade;
-  authorName: string;
+  title?: string;
+  authorName?: string;
   momentLabel?: string;
   tag: PostTag;
   body: string;
@@ -96,7 +97,8 @@ export interface AuthSession {
 
 export interface DraftPostInput {
   grade: Grade;
-  authorName: string;
+  title?: string;
+  authorName?: string;
   momentLabel?: string;
   tag: PostTag;
   body: string;

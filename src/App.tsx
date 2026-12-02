@@ -216,14 +216,6 @@ export function App() {
     return counts;
   }, [visiblePosts, visibleTeachers.length, visibleMembers.length]);
 
-  const recentPosts = useMemo(
-    () =>
-      [...visiblePosts]
-        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-        .slice(0, 3),
-    [visiblePosts]
-  );
-
   const activeGrade = sectionToGrade(activeSection);
 
   const filteredGradePosts = useMemo(() => {
@@ -296,7 +288,9 @@ export function App() {
 
   async function handleUpdatePost(
     postId: string,
-    patch: Partial<Pick<Post, 'grade' | 'tag' | 'hidden' | 'media' | 'isSpoiler'>>
+    patch: Partial<
+      Pick<Post, 'grade' | 'tag' | 'hidden' | 'media' | 'isSpoiler' | 'title' | 'momentLabel' | 'body'>
+    >
   ) {
     if (!site || !session) return;
     try {
@@ -576,19 +570,11 @@ export function App() {
             >
               <HomeSection
                 site={resolvedSite || site}
-                role={role}
                 counts={sectionCounts}
-                recentPosts={recentPosts}
                 onNavigate={(sec) => {
                   setActiveSection(sec);
                   setActiveTag('ALL');
                 }}
-                onOpenMedia={(media, index, caption) => setLightbox({ media, index, caption })}
-                onManagePost={
-                  role === 'admin'
-                    ? (target) => setAdminModal({ open: true, post: target })
-                    : undefined
-                }
               />
             </motion.div>
           )}

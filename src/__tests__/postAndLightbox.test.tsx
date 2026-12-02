@@ -10,8 +10,9 @@ const EMOJI_RE = /\p{Extended_Pictographic}/u;
 const multiPost: Post = {
   id: 'p1',
   grade: 12,
+  title: 'Buổi chiều chụp kỷ yếu sân trường',
   authorName: 'Quang Minh',
-  momentLabel: 'Chụp kỷ yếu',
+  momentLabel: 'Chụp kỷ yếu · Tháng 11',
   tag: 'Ảnh lớp',
   body: 'Trọn bộ ảnh sân trường.',
   isSpoiler: false,
@@ -25,11 +26,14 @@ const multiPost: Post = {
   ]
 };
 
-describe('PostCard & LightboxModal (Review Focus #3 & #5)', () => {
-  it('renders Facebook-style 4+ grid with +1 overflow badge, zero like/comment UI, and zero emojis', async () => {
+describe('PostCard & LightboxModal (Pure Magazine Editorial Style + Review Focus #3 & #5)', () => {
+  it('renders pure editorial article without author name/avatar, keeps 4+ media grid (+1), zero like/comment UI, and zero emojis', async () => {
     const user = userEvent.setup();
     const onOpen = vi.fn();
     const { container } = render(<PostCard post={multiPost} role="public" onOpenMedia={onOpen} />);
+    expect(screen.getByText('Buổi chiều chụp kỷ yếu sân trường')).toBeInTheDocument();
+    expect(screen.queryByText('Quang Minh')).not.toBeInTheDocument();
+    expect(container.querySelector('.post-monogram')).toBeNull();
     expect(screen.getByText('+1')).toBeInTheDocument();
     expect(screen.queryByText(/thích|bình luận|chia sẻ|quản lý/i)).not.toBeInTheDocument();
     expect(EMOJI_RE.test(container.textContent || '')).toBe(false);

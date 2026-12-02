@@ -18,7 +18,7 @@ export function PostComposerModal({
 }: PostComposerModalProps) {
   const [grade, setGrade] = useState<Grade>(defaultGrade);
   const [tag, setTag] = useState<PostTag>('Ảnh lớp');
-  const [authorName, setAuthorName] = useState('');
+  const [title, setTitle] = useState('');
   const [momentLabel, setMomentLabel] = useState('');
   const [body, setBody] = useState('');
   const [isSpoiler, setIsSpoiler] = useState(false);
@@ -62,11 +62,8 @@ export function PostComposerModal({
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const nextErrors: string[] = [];
-    if (!authorName.trim()) {
-      nextErrors.push('Vui lòng nhập tên hoặc biệt danh người đăng.');
-    }
-    if (!body.trim() && files.length === 0) {
-      nextErrors.push('Bài đăng cần có nội dung chữ hoặc ít nhất một ảnh/video.');
+    if (!title.trim() && !body.trim() && files.length === 0) {
+      nextErrors.push('Bài viết cần có tiêu đề, nội dung hoặc ít nhất một ảnh/video.');
     }
     if (nextErrors.length > 0) {
       setErrors(nextErrors);
@@ -81,7 +78,7 @@ export function PostComposerModal({
         {
           grade,
           tag,
-          authorName,
+          title,
           momentLabel,
           body,
           isSpoiler,
@@ -102,7 +99,7 @@ export function PostComposerModal({
       className="modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Đăng bài kỷ niệm mới"
+      aria-label="Đăng bài mới"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -166,16 +163,16 @@ export function PostComposerModal({
 
         <div className="field-grid">
           <div className="field-group" style={{ marginBottom: 0 }}>
-            <label className="field-label" htmlFor="composer-author">
-              Tên hiển thị
+            <label className="field-label" htmlFor="composer-title">
+              Tiêu đề bài viết (tùy chọn)
             </label>
             <input
-              id="composer-author"
+              id="composer-title"
               type="text"
               className="field-input"
-              placeholder="Ví dụ: Quang Minh"
-              value={authorName}
-              onChange={(e) => setAuthorName(e.target.value)}
+              placeholder="Ví dụ: Buổi chiều chụp kỷ yếu sân trường"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
             />
           </div>
 
@@ -187,7 +184,7 @@ export function PostComposerModal({
               id="composer-moment"
               type="text"
               className="field-input"
-              placeholder="Ví dụ: Chụp kỷ yếu · Tháng 11"
+              placeholder="Ví dụ: Tháng 11/2026"
               value={momentLabel}
               onChange={(e) => setMomentLabel(e.target.value)}
             />
@@ -201,7 +198,7 @@ export function PostComposerModal({
           <textarea
             id="composer-body"
             className="field-textarea"
-            placeholder="Kể lại khoảnh khắc, câu chuyện điểm số hoặc pha nghịch phá của lớp..."
+            placeholder="Viết đoạn mô tả hoặc kể lại khoảnh khắc như một bài báo nhỏ của lớp..."
             value={body}
             onChange={(e) => setBody(e.target.value)}
           />
@@ -265,7 +262,7 @@ export function PostComposerModal({
 
         {submitting && (
           <div className="field-notice" style={{ marginTop: '12px', marginBottom: 0 }}>
-            Đang nén và lưu bài đăng ({progress}%)...
+            Đang nén và lưu bài viết ({progress}%)...
           </div>
         )}
 

@@ -11,7 +11,9 @@ interface AdminSettingsModalProps {
   editingPost: Post | null;
   onUpdatePost: (
     postId: string,
-    patch: Partial<Pick<Post, 'grade' | 'tag' | 'hidden' | 'media' | 'isSpoiler'>>
+    patch: Partial<
+      Pick<Post, 'grade' | 'tag' | 'hidden' | 'media' | 'isSpoiler' | 'title' | 'momentLabel' | 'body'>
+    >
   ) => Promise<void>;
   onDeletePost: (postId: string) => Promise<void>;
   onUpdateSite: (
@@ -43,6 +45,9 @@ export function AdminSettingsModal({
   // Post editing state
   const [grade, setGrade] = useState<Grade>(editingPost?.grade ?? 12);
   const [tag, setTag] = useState<PostTag>(editingPost?.tag ?? 'Ảnh lớp');
+  const [title, setTitle] = useState<string>(editingPost?.title ?? '');
+  const [momentLabel, setMomentLabel] = useState<string>(editingPost?.momentLabel ?? '');
+  const [body, setBody] = useState<string>(editingPost?.body ?? '');
   const [hidden, setHidden] = useState<boolean>(Boolean(editingPost?.hidden));
   const [isSpoiler, setIsSpoiler] = useState<boolean>(Boolean(editingPost?.isSpoiler));
   const [media, setMedia] = useState<MediaItem[]>(editingPost?.media ?? []);
@@ -65,7 +70,16 @@ export function AdminSettingsModal({
     setError(null);
     setBusy(true);
     try {
-      await onUpdatePost(editingPost.id, { grade, tag, hidden, isSpoiler, media });
+      await onUpdatePost(editingPost.id, {
+        grade,
+        tag,
+        title: title.trim() || undefined,
+        momentLabel: momentLabel.trim() || undefined,
+        body: body.trim(),
+        hidden,
+        isSpoiler,
+        media
+      });
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Cập nhật bài viết thất bại.');
@@ -175,12 +189,54 @@ export function AdminSettingsModal({
       >
         {editingPost ? (
           <form onSubmit={handleSavePost}>
-            <h2>Quản lý bài của {editingPost.authorName}</h2>
+            <h2>Quản lý bài viết</h2>
             {error && (
               <div className="field-error" role="alert">
                 {error}
               </div>
             )}
+
+            <div className="field-grid">
+              <div className="field-group" style={{ marginBottom: 0 }}>
+                <label className="field-label" htmlFor="admin-title">
+                  Tiêu đề bài viết
+                </label>
+                <input
+                  id="admin-title"
+                  type="text"
+                  className="field-input"
+                  placeholder="Tiêu đề kiểu tạp chí (tùy chọn)"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+              </div>
+
+              <div className="field-group" style={{ marginBottom: 0 }}>
+                <label className="field-label" htmlFor="admin-moment">
+                  Dịp / Thời gian
+                </label>
+                <input
+                  id="admin-moment"
+                  type="text"
+                  className="field-input"
+                  value={momentLabel}
+                  onChange={(e) => setMomentLabel(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="field-group">
+              <label className="field-label" htmlFor="admin-body">
+                Nội dung
+              </label>
+              <textarea
+                id="admin-body"
+                className="field-textarea"
+                style={{ minHeight: '78px' }}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+              />
+            </div>
 
             <div className="field-grid">
               <div className="field-group" style={{ marginBottom: 0 }}>
@@ -256,7 +312,7 @@ export function AdminSettingsModal({
                         className="preview-remove"
                         aria-label={`Xóa tệp ${item.id}`}
                         onClick={() => {
-                          if (!editingPost.body.trim() && media.length <= 1) {
+                          if (!body.trim() && !title.trim() && media.length <= 1) {
                             setError(
                               'Bài viết không có chữ phải giữ lại ít nhất 1 ảnh/video (hoặc hãy xóa hẳn bài).'
                             );

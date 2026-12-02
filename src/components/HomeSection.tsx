@@ -1,11 +1,9 @@
 import { motion } from 'framer-motion';
-import type { AuthRole, MediaItem, PageSection, Post, SiteSettings } from '../types/zine';
+import type { PageSection, SiteSettings } from '../types/zine';
 import { HeroCover } from './HeroCover';
-import { PostCard } from './PostCard';
 
 interface HomeSectionProps {
   site: SiteSettings;
-  role: AuthRole;
   counts: {
     teachers: number;
     members: number;
@@ -13,21 +11,10 @@ interface HomeSectionProps {
     11: number;
     12: number;
   };
-  recentPosts: Post[];
   onNavigate: (section: PageSection) => void;
-  onOpenMedia: (media: MediaItem[], startIndex: number, caption: string) => void;
-  onManagePost?: (post: Post) => void;
 }
 
-export function HomeSection({
-  site,
-  role,
-  counts,
-  recentPosts,
-  onNavigate,
-  onOpenMedia,
-  onManagePost
-}: HomeSectionProps) {
+export function HomeSection({ site, counts, onNavigate }: HomeSectionProps) {
   const chapters: Array<{
     num: string;
     section: PageSection;
@@ -54,21 +41,21 @@ export function HomeSection({
       section: 'grade10',
       title: 'Trang Lớp 10',
       desc: 'Những ngày đầu bỡ ngỡ bước vào chuyên Hóa và các mảnh ký ức đang được khôi phục.',
-      stat: `${counts[10]} BÀI ĐĂNG`
+      stat: `${counts[10]} BÀI VIẾT`
     },
     {
       num: '04',
       section: 'grade11',
       title: 'Trang Lớp 11',
       desc: 'Hội trại, phong trào trường, những lần làm bài thực hành và kỷ niệm năm bản lề.',
-      stat: `${counts[11]} BÀI ĐĂNG`
+      stat: `${counts[11]} BÀI VIẾT`
     },
     {
       num: '05',
       section: 'grade12',
       title: 'Trang Lớp 12',
       desc: 'Năm cuối cấp bùng nổ: ảnh kỷ yếu, cú lội ngược dòng điểm số và phi vụ nghịch phá.',
-      stat: `${counts[12]} BÀI ĐĂNG`
+      stat: `${counts[12]} BÀI VIẾT`
     }
   ];
 
@@ -116,37 +103,6 @@ export function HomeSection({
           ))}
         </div>
       </section>
-
-      {recentPosts.length > 0 && (
-        <section className="editorial-block" aria-label="Khoảnh khắc mới cập nhật">
-          <div className="block-heading-row">
-            <div>
-              <p className="block-kicker">CẬP NHẬT GẦN ĐÂY</p>
-              <h2>Khoảnh khắc mới nhất</h2>
-            </div>
-            <button
-              type="button"
-              className="btn-ghost-light"
-              onClick={() => onNavigate('grade12')}
-            >
-              Xem toàn bộ Lớp 12
-            </button>
-          </div>
-
-          <div className="feed-list">
-            {recentPosts.map((post, idx) => (
-              <PostCard
-                key={post.id}
-                post={post}
-                role={role}
-                index={idx}
-                onOpenMedia={onOpenMedia}
-                onManagePost={onManagePost}
-              />
-            ))}
-          </div>
-        </section>
-      )}
     </div>
   );
 }

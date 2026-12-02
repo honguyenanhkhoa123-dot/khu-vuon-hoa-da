@@ -274,7 +274,8 @@ export async function createPost(
   const newPost: Post = {
     id: makeId(`post-${input.grade}`),
     grade: input.grade,
-    authorName: input.authorName.trim(),
+    title: input.title?.trim() || undefined,
+    authorName: input.authorName?.trim() || undefined,
     momentLabel: input.momentLabel?.trim() || undefined,
     tag: input.tag,
     body: input.body.trim(),
@@ -289,7 +290,7 @@ export async function createPost(
       session.token,
       'docs/data/posts.json',
       (list) => [newPost, ...list],
-      `feat: add Lop ${input.grade} post by ${newPost.authorName}`
+      `feat: add Lop ${input.grade} article${newPost.title ? ` (${newPost.title})` : ''}`
     );
     tick();
     return updated;
@@ -307,7 +308,9 @@ export async function createPost(
 
 export async function updatePostAdmin(
   postId: string,
-  patch: Partial<Pick<Post, 'grade' | 'tag' | 'hidden' | 'media' | 'isSpoiler'>>,
+  patch: Partial<
+    Pick<Post, 'grade' | 'tag' | 'hidden' | 'media' | 'isSpoiler' | 'title' | 'momentLabel' | 'body'>
+  >,
   site: SiteSettings,
   session: AuthSession
 ): Promise<Post[]> {

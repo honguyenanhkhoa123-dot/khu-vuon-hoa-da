@@ -10,13 +10,6 @@ interface PostCardProps {
   onManagePost?: (post: Post) => void;
 }
 
-function getInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return '12';
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return (words[words.length - 2][0] + words[words.length - 1][0]).toUpperCase();
-}
-
 function formatFallbackDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
@@ -44,6 +37,7 @@ export function PostCard({
           : 'count-4';
 
   const isMasked = post.isSpoiler && !peeled;
+  const lightboxCaption = post.body || post.title || '';
 
   const mediaGrid =
     visibleMedia.length > 0 ? (
@@ -55,8 +49,8 @@ export function PostCard({
               key={item.id}
               type="button"
               className="media-tile"
-              aria-label={`Xem phương tiện ${idx + 1} của bài ${post.authorName}`}
-              onClick={() => onOpenMedia(post.media, idx, post.body)}
+              aria-label={`Xem phương tiện ${idx + 1} của bài viết Lớp ${post.grade}`}
+              onClick={() => onOpenMedia(post.media, idx, lightboxCaption)}
             >
               {item.type === 'video' ? (
                 <>
@@ -79,7 +73,7 @@ export function PostCard({
               ) : (
                 <img
                   src={item.url}
-                  alt={item.alt || `Ảnh kỷ niệm lớp ${post.grade}`}
+                  alt={item.alt || post.title || `Ảnh kỷ niệm lớp ${post.grade}`}
                   loading="lazy"
                 />
               )}
@@ -94,7 +88,7 @@ export function PostCard({
 
   return (
     <motion.article
-      className={`post-card ${post.hidden ? 'hidden-preview' : ''}`}
+      className={`post-card editorial-article ${post.hidden ? 'hidden-preview' : ''}`}
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
@@ -103,17 +97,17 @@ export function PostCard({
         ease: [0.22, 1, 0.36, 1]
       }}
     >
-      <header className="post-header">
-        <div className="post-author-group">
-          <div className="post-monogram" aria-hidden="true">
-            {getInitials(post.authorName)}
-          </div>
-          <div>
-            <strong className="post-author-name">{post.authorName}</strong>
-            <span className="post-moment">
-              {post.momentLabel || `Lớp ${post.grade} · ${formatFallbackDate(post.createdAt)}`}
-            </span>
-          </div>
+      <header className="article-header">
+        <div className="article-meta-left">
+          <span className="post-tag-badge" data-tag={post.tag}>
+            {post.tag}
+          </span>
+          <span className="article-meta-sep" aria-hidden="true">
+            /
+          </span>
+          <span className="post-moment">
+            {post.momentLabel || `Lớp ${post.grade} · ${formatFallbackDate(post.createdAt)}`}
+          </span>
         </div>
 
         <div className="post-header-right">
@@ -122,9 +116,6 @@ export function PostCard({
               ĐANG ẨN
             </span>
           )}
-          <span className="post-tag-badge" data-tag={post.tag}>
-            {post.tag}
-          </span>
           {role === 'admin' && onManagePost && (
             <button
               type="button"
@@ -137,6 +128,7 @@ export function PostCard({
         </div>
       </header>
 
+      {post.title && <h3 className="article-headline">{post.title}</h3>}
       {post.body && <p className="post-body">{post.body}</p>}
 
       {mediaGrid &&
