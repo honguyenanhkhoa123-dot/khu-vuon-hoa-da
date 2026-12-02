@@ -1,0 +1,42 @@
+[
+  {
+    "id": "member-01",
+    "orderNumber": 1,
+    "name": "Quang Minh",
+    "nickname": "Minh bàn cuối",
+    "roleLabel": "Trùm ảnh kỷ yếu",
+    "quote": "Thẻ thành viên mẫu — đội biên tập có thể sửa hoặc thêm đủ danh sách thành viên lớp 12 Hóa.",
+    "photoUrl": "./images/member-default.svg",
+    "createdAt": "2026-11-01T00:00:00.000Z"
+  },
+  {
+    "id": "member-02",
+    "orderNumber": 2,
+    "name": "Linh Chi",
+    "nickname": "Chi cân bằng",
+    "roleLabel": "Đội tuyển Hóa",
+    "quote": "Cân bằng được phản ứng oxi hóa khử thì chuyện gì cũng qua hết.",
+    "photoUrl": "./images/member-default.svg",
+    "createdAt": "2026-11-02T00:00:00.000Z"
+  },
+  {
+    "id": "member-03",
+    "orderNumber": 3,
+    "name": "Khánh",
+    "nickname": "Khánh tổ 3",
+    "roleLabel": "Tác giả phi vụ",
+    "quote": "Cứ để tổ 3 lo phần không khí, còn kết tủa để từ từ nó lắng.",
+    "photoUrl": "./images/member-default.svg",
+    "createdAt": "2026-11-03T00:00:00.000Z"
+  },
+  {
+    "id": "member-04",
+    "orderNumber": 4,
+    "name": "Thảo",
+    "nickname": "Thảo lưu trữ",
+    "roleLabel": "Kho ảnh 10–11",
+    "quote": "Giữ gần hết ảnh dìm từ năm lớp 10 tới tận lúc ra trường.",
+    "photoUrl": "./images/member-default.svg",
+    "createdAt": "2026-11-04T00:00:00.000Z"
+  }
+]

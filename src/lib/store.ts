@@ -1,9 +1,13 @@
 import type {
   AuthSession,
+  DraftMemberInput,
   DraftPostInput,
+  DraftTeacherInput,
   MediaItem,
+  MemberProfile,
   Post,
-  SiteSettings
+  SiteSettings,
+  TeacherProfile
 } from '../types/zine';
 import {
   GitHubAuthError,
@@ -23,6 +27,8 @@ import {
 
 const LOCAL_POSTS_KEY = 'kvhd_local_posts_v1';
 const LOCAL_SITE_KEY = 'kvhd_local_site_v1';
+const LOCAL_TEACHERS_KEY = 'kvhd_local_teachers_v1';
+const LOCAL_MEMBERS_KEY = 'kvhd_local_members_v1';
 
 function repoConfigOf(site: SiteSettings): RepoConfig {
   return {
@@ -64,40 +70,135 @@ async function fetchStaticJson<T>(relativePath: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-export async function loadInitialData(
-  session: AuthSession | null
-): Promise<{ site: SiteSettings; posts: Post[]; authExpired?: boolean }> {
-  const [staticSite, staticPosts] = await Promise.all([
+async function fetchOptionalStaticArray<T>(relativePath: string): Promise<T[]> {
+  try {
+    const res = await fetch(relativePath, { cache: 'no-cache' });
+    if (!res.ok) return [];
+    const data = (await res.json()) as unknown;
+    return Array.isArray(data) ? (data as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function readOptionalGitHubArray<T>(
+  cfg: RepoConfig,
+  token: string,
+  repoPath: string,
+  fallback: T[]
+): Promise<T[]> {
+  try {
+    const res = await readJsonFile<T[]>(cfg, token, repoPath);
+    return Array.isArray(res.data) ? res.data : fallback;
+  } catch (err) {
+    if (err instanceof GitHubAuthError) throw err;
+    return fallback;
+  }
+}
+
+async function uploadPortraitImage(
+  file: File,
+  folder: 'teachers' | 'members',
+  site: SiteSettings,
+  session: AuthSession,
+  onPreviewUrl?: (repoRelUrl: string, localPreviewUrl: string) => void
+): Promise<string> {
+  const compressed = await compressImageFile(file, 1200, 0.84);
+  const id = makeId(folder === 'teachers' ? 'teacher' : 'member');
+  if (session.mode === 'github' && session.token) {
+    const relPath = `uploads/${folder}/${id}.${compressed.ext}`;
+    const base64 = await blobToBase64(compressed.blob);
+    await uploadBinaryFile(
+      repoConfigOf(site),
+      session.token,
+      `docs/${relPath}`,
+      base64,
+      `media: upload ${folder} portrait ${id}`
+    );
+    const relUrl = `./${relPath}`;
+    onPreviewUrl?.(relUrl, await makePreviewUrl(compressed.blob));
+    return relUrl;
+  }
+  return blobToDataUrl(compressed.blob);
+}
+
+export async function loadInitialData(session: AuthSession | null): Promise<{
+  site: SiteSettings;
+  posts: Post[];
+  teachers: TeacherProfile[];
+  members: MemberProfile[];
+  authExpired?: boolean;
+}> {
+  const [staticSite, staticPosts, staticTeachers, staticMembers] = await Promise.all([
     fetchStaticJson<SiteSettings>('./data/site.json'),
-    fetchStaticJson<Post[]>('./data/posts.json')
+    fetchStaticJson<Post[]>('./data/posts.json'),
+    fetchOptionalStaticArray<TeacherProfile>('./data/teachers.json'),
+    fetchOptionalStaticArray<MemberProfile>('./data/members.json')
   ]);
 
   if (session?.mode === 'github' && session.token) {
     try {
       const cfg = repoConfigOf(staticSite);
-      const [ghSite, ghPosts] = await Promise.all([
+      const [ghSite, ghPosts, ghTeachers, ghMembers] = await Promise.all([
         readJsonFile<SiteSettings>(cfg, session.token, 'docs/data/site.json'),
-        readJsonFile<Post[]>(cfg, session.token, 'docs/data/posts.json')
+        readJsonFile<Post[]>(cfg, session.token, 'docs/data/posts.json'),
+        readOptionalGitHubArray<TeacherProfile>(
+          cfg,
+          session.token,
+          'docs/data/teachers.json',
+          staticTeachers
+        ),
+        readOptionalGitHubArray<MemberProfile>(
+          cfg,
+          session.token,
+          'docs/data/members.json',
+          staticMembers
+        )
       ]);
-      return { site: ghSite.data, posts: ghPosts.data };
+      return {
+        site: ghSite.data,
+        posts: ghPosts.data,
+        teachers: ghTeachers,
+        members: ghMembers
+      };
     } catch (err) {
       if (err instanceof GitHubAuthError) {
-        return { site: staticSite, posts: staticPosts, authExpired: true };
+        return {
+          site: staticSite,
+          posts: staticPosts,
+          teachers: staticTeachers,
+          members: staticMembers,
+          authExpired: true
+        };
       }
-      return { site: staticSite, posts: staticPosts };
+      return {
+        site: staticSite,
+        posts: staticPosts,
+        teachers: staticTeachers,
+        members: staticMembers
+      };
     }
   }
 
   if (session?.mode === 'local') {
     const rawSite = localStorage.getItem(LOCAL_SITE_KEY);
     const rawPosts = localStorage.getItem(LOCAL_POSTS_KEY);
+    const rawTeachers = localStorage.getItem(LOCAL_TEACHERS_KEY);
+    const rawMembers = localStorage.getItem(LOCAL_MEMBERS_KEY);
     return {
       site: rawSite ? (JSON.parse(rawSite) as SiteSettings) : staticSite,
-      posts: rawPosts ? (JSON.parse(rawPosts) as Post[]) : staticPosts
+      posts: rawPosts ? (JSON.parse(rawPosts) as Post[]) : staticPosts,
+      teachers: rawTeachers ? (JSON.parse(rawTeachers) as TeacherProfile[]) : staticTeachers,
+      members: rawMembers ? (JSON.parse(rawMembers) as MemberProfile[]) : staticMembers
     };
   }
 
-  return { site: staticSite, posts: staticPosts };
+  return {
+    site: staticSite,
+    posts: staticPosts,
+    teachers: staticTeachers,
+    members: staticMembers
+  };
 }
 
 export async function createPost(
@@ -266,6 +367,238 @@ export async function deletePostAdmin(
   return next;
 }
 
+export async function createTeacher(
+  input: DraftTeacherInput,
+  site: SiteSettings,
+  session: AuthSession,
+  onPreviewUrl?: (repoRelUrl: string, localPreviewUrl: string) => void
+): Promise<TeacherProfile[]> {
+  const photoUrl = input.photoFile
+    ? await uploadPortraitImage(input.photoFile, 'teachers', site, session, onPreviewUrl)
+    : './images/teacher-default.svg';
+
+  const nextItem: TeacherProfile = {
+    id: makeId('teacher'),
+    name: input.name.trim(),
+    subject: input.subject.trim(),
+    roleLabel: input.roleLabel?.trim() || undefined,
+    isHomeroom: Boolean(input.isHomeroom),
+    quote: input.quote.trim(),
+    photoUrl,
+    createdAt: new Date().toISOString()
+  };
+
+  if (session.mode === 'github' && session.token) {
+    return updateJsonFileWithRetry<TeacherProfile[]>(
+      repoConfigOf(site),
+      session.token,
+      'docs/data/teachers.json',
+      (list) => (nextItem.isHomeroom ? [nextItem, ...list] : [...list, nextItem]),
+      `feat: add teacher ${nextItem.name}`
+    );
+  }
+
+  const existingRaw = localStorage.getItem(LOCAL_TEACHERS_KEY);
+  const existing = existingRaw
+    ? (JSON.parse(existingRaw) as TeacherProfile[])
+    : await fetchOptionalStaticArray<TeacherProfile>('./data/teachers.json');
+  const next = nextItem.isHomeroom ? [nextItem, ...existing] : [...existing, nextItem];
+  safeLocalStorageSet(LOCAL_TEACHERS_KEY, JSON.stringify(next));
+  return next;
+}
+
+export async function updateTeacherAdmin(
+  teacherId: string,
+  patch: Partial<Omit<TeacherProfile, 'id' | 'createdAt'>>,
+  site: SiteSettings,
+  session: AuthSession,
+  photoFile?: File,
+  onPreviewUrl?: (repoRelUrl: string, localPreviewUrl: string) => void
+): Promise<TeacherProfile[]> {
+  if (session.role !== 'admin') {
+    throw new Error('Chỉ Admin mới có quyền chỉnh sửa hồ sơ giáo viên.');
+  }
+
+  const uploadedPhoto = photoFile
+    ? await uploadPortraitImage(photoFile, 'teachers', site, session, onPreviewUrl)
+    : undefined;
+
+  const apply = (list: TeacherProfile[]) =>
+    list.map((t) =>
+      t.id === teacherId
+        ? { ...t, ...patch, photoUrl: uploadedPhoto ?? patch.photoUrl ?? t.photoUrl }
+        : t
+    );
+
+  if (session.mode === 'github' && session.token) {
+    return updateJsonFileWithRetry<TeacherProfile[]>(
+      repoConfigOf(site),
+      session.token,
+      'docs/data/teachers.json',
+      apply,
+      `admin: update teacher ${teacherId}`
+    );
+  }
+
+  const existingRaw = localStorage.getItem(LOCAL_TEACHERS_KEY);
+  const existing = existingRaw
+    ? (JSON.parse(existingRaw) as TeacherProfile[])
+    : await fetchOptionalStaticArray<TeacherProfile>('./data/teachers.json');
+  const next = apply(existing);
+  safeLocalStorageSet(LOCAL_TEACHERS_KEY, JSON.stringify(next));
+  return next;
+}
+
+export async function deleteTeacherAdmin(
+  teacherId: string,
+  site: SiteSettings,
+  session: AuthSession
+): Promise<TeacherProfile[]> {
+  if (session.role !== 'admin') {
+    throw new Error('Chỉ Admin mới có quyền xóa hồ sơ giáo viên.');
+  }
+
+  const remove = (list: TeacherProfile[]) => list.filter((t) => t.id !== teacherId);
+
+  if (session.mode === 'github' && session.token) {
+    return updateJsonFileWithRetry<TeacherProfile[]>(
+      repoConfigOf(site),
+      session.token,
+      'docs/data/teachers.json',
+      remove,
+      `admin: delete teacher ${teacherId}`
+    );
+  }
+
+  const existingRaw = localStorage.getItem(LOCAL_TEACHERS_KEY);
+  const existing = existingRaw
+    ? (JSON.parse(existingRaw) as TeacherProfile[])
+    : await fetchOptionalStaticArray<TeacherProfile>('./data/teachers.json');
+  const next = remove(existing);
+  safeLocalStorageSet(LOCAL_TEACHERS_KEY, JSON.stringify(next));
+  return next;
+}
+
+export async function createMember(
+  input: DraftMemberInput,
+  site: SiteSettings,
+  session: AuthSession,
+  onPreviewUrl?: (repoRelUrl: string, localPreviewUrl: string) => void
+): Promise<MemberProfile[]> {
+  const photoUrl = input.photoFile
+    ? await uploadPortraitImage(input.photoFile, 'members', site, session, onPreviewUrl)
+    : './images/member-default.svg';
+
+  const nextItem: MemberProfile = {
+    id: makeId('member'),
+    orderNumber: Math.max(1, Math.round(input.orderNumber || 1)),
+    name: input.name.trim(),
+    nickname: input.nickname?.trim() || undefined,
+    roleLabel: input.roleLabel?.trim() || undefined,
+    quote: input.quote.trim(),
+    photoUrl,
+    createdAt: new Date().toISOString()
+  };
+
+  const sortMembers = (list: MemberProfile[]) =>
+    [...list].sort((a, b) => a.orderNumber - b.orderNumber || a.name.localeCompare(b.name, 'vi'));
+
+  if (session.mode === 'github' && session.token) {
+    return updateJsonFileWithRetry<MemberProfile[]>(
+      repoConfigOf(site),
+      session.token,
+      'docs/data/members.json',
+      (list) => sortMembers([...list, nextItem]),
+      `feat: add member ${nextItem.name}`
+    );
+  }
+
+  const existingRaw = localStorage.getItem(LOCAL_MEMBERS_KEY);
+  const existing = existingRaw
+    ? (JSON.parse(existingRaw) as MemberProfile[])
+    : await fetchOptionalStaticArray<MemberProfile>('./data/members.json');
+  const next = sortMembers([...existing, nextItem]);
+  safeLocalStorageSet(LOCAL_MEMBERS_KEY, JSON.stringify(next));
+  return next;
+}
+
+export async function updateMemberAdmin(
+  memberId: string,
+  patch: Partial<Omit<MemberProfile, 'id' | 'createdAt'>>,
+  site: SiteSettings,
+  session: AuthSession,
+  photoFile?: File,
+  onPreviewUrl?: (repoRelUrl: string, localPreviewUrl: string) => void
+): Promise<MemberProfile[]> {
+  if (session.role !== 'admin') {
+    throw new Error('Chỉ Admin mới có quyền chỉnh sửa hồ sơ thành viên.');
+  }
+
+  const uploadedPhoto = photoFile
+    ? await uploadPortraitImage(photoFile, 'members', site, session, onPreviewUrl)
+    : undefined;
+
+  const sortMembers = (list: MemberProfile[]) =>
+    [...list].sort((a, b) => a.orderNumber - b.orderNumber || a.name.localeCompare(b.name, 'vi'));
+
+  const apply = (list: MemberProfile[]) =>
+    sortMembers(
+      list.map((m) =>
+        m.id === memberId
+          ? { ...m, ...patch, photoUrl: uploadedPhoto ?? patch.photoUrl ?? m.photoUrl }
+          : m
+      )
+    );
+
+  if (session.mode === 'github' && session.token) {
+    return updateJsonFileWithRetry<MemberProfile[]>(
+      repoConfigOf(site),
+      session.token,
+      'docs/data/members.json',
+      apply,
+      `admin: update member ${memberId}`
+    );
+  }
+
+  const existingRaw = localStorage.getItem(LOCAL_MEMBERS_KEY);
+  const existing = existingRaw
+    ? (JSON.parse(existingRaw) as MemberProfile[])
+    : await fetchOptionalStaticArray<MemberProfile>('./data/members.json');
+  const next = apply(existing);
+  safeLocalStorageSet(LOCAL_MEMBERS_KEY, JSON.stringify(next));
+  return next;
+}
+
+export async function deleteMemberAdmin(
+  memberId: string,
+  site: SiteSettings,
+  session: AuthSession
+): Promise<MemberProfile[]> {
+  if (session.role !== 'admin') {
+    throw new Error('Chỉ Admin mới có quyền xóa hồ sơ thành viên.');
+  }
+
+  const remove = (list: MemberProfile[]) => list.filter((m) => m.id !== memberId);
+
+  if (session.mode === 'github' && session.token) {
+    return updateJsonFileWithRetry<MemberProfile[]>(
+      repoConfigOf(site),
+      session.token,
+      'docs/data/members.json',
+      remove,
+      `admin: delete member ${memberId}`
+    );
+  }
+
+  const existingRaw = localStorage.getItem(LOCAL_MEMBERS_KEY);
+  const existing = existingRaw
+    ? (JSON.parse(existingRaw) as MemberProfile[])
+    : await fetchOptionalStaticArray<MemberProfile>('./data/members.json');
+  const next = remove(existing);
+  safeLocalStorageSet(LOCAL_MEMBERS_KEY, JSON.stringify(next));
+  return next;
+}
+
 export async function updateSiteSettingsAdmin(
   patch: Partial<
     Pick<
@@ -379,4 +712,6 @@ export async function setupQuickAccessVaults(
 export function clearLocalPreviewData(): void {
   localStorage.removeItem(LOCAL_POSTS_KEY);
   localStorage.removeItem(LOCAL_SITE_KEY);
+  localStorage.removeItem(LOCAL_TEACHERS_KEY);
+  localStorage.removeItem(LOCAL_MEMBERS_KEY);
 }

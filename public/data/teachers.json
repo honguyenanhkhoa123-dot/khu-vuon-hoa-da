@@ -1,0 +1,22 @@
+[
+  {
+    "id": "teacher-gvcn-sample",
+    "name": "Giáo viên chủ nhiệm 12 Hóa",
+    "subject": "Hóa học",
+    "roleLabel": "Giáo viên chủ nhiệm",
+    "isHomeroom": true,
+    "quote": "Mẫu tri ân thầy/cô chủ nhiệm — đội biên tập có thể bấm Quản lý để thay họ tên, ảnh thật và lời nhắn của lớp.",
+    "photoUrl": "./images/teacher-default.svg",
+    "createdAt": "2026-11-01T00:00:00.000Z"
+  },
+  {
+    "id": "teacher-bomon-sample",
+    "name": "Thầy/Cô bộ môn",
+    "subject": "Tổ Hóa học",
+    "roleLabel": "Giáo viên giảng dạy",
+    "isHomeroom": false,
+    "quote": "Những giờ luyện đề căng thẳng nhưng lúc nào cũng đầy tiếng cười và những câu nói bất hủ trên bảng.",
+    "photoUrl": "./images/teacher-default.svg",
+    "createdAt": "2026-11-02T00:00:00.000Z"
+  }
+]

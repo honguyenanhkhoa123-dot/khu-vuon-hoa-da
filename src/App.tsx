@@ -3,33 +3,70 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import type {
   AuthRole,
   AuthSession,
+  DraftMemberInput,
   DraftPostInput,
+  DraftTeacherInput,
   Grade,
   MediaItem,
+  MemberProfile,
+  PageSection,
   Post,
-  SiteSettings
+  SiteSettings,
+  TeacherProfile
 } from './types/zine';
 import {
   clearLocalPreviewData,
+  createMember,
   createPost,
+  createTeacher,
+  deleteMemberAdmin,
   deletePostAdmin,
+  deleteTeacherAdmin,
   loadInitialData,
+  updateMemberAdmin,
   updatePostAdmin,
-  updateSiteSettingsAdmin
+  updateSiteSettingsAdmin,
+  updateTeacherAdmin
 } from './lib/store';
 import { GitHubAuthError } from './lib/githubApi';
 import { Masthead } from './components/Masthead';
-import { HeroCover } from './components/HeroCover';
-import { GradeTabs, type TagFilter } from './components/GradeTabs';
+import { SectionNav } from './components/SectionNav';
+import { HomeSection } from './components/HomeSection';
+import { TeachersSection } from './components/TeachersSection';
+import { MembersSection } from './components/MembersSection';
+import { type TagFilter } from './components/GradeTabs';
 import { PostCard } from './components/PostCard';
 import { LightboxModal } from './components/LightboxModal';
 import { SecretPortal } from './components/SecretPortal';
 import { QuickUnlockModal } from './components/QuickUnlockModal';
 import { PostComposerModal } from './components/PostComposerModal';
 import { AdminSettingsModal } from './components/AdminSettingsModal';
+import { ProfileFormModal, type ProfileModalTarget } from './components/ProfileFormModal';
 
 const SESSION_KEY = 'kvhd_editorial_session_v1';
 const SECRET_HASH = '#/cong-bien-tap';
+
+const TAG_FILTERS: Array<{ value: TagFilter; label: string }> = [
+  { value: 'ALL', label: 'Tất cả' },
+  { value: 'Ảnh lớp', label: 'Ảnh lớp' },
+  { value: 'Sự kiện', label: 'Sự kiện' },
+  { value: 'Điểm đồ', label: 'Điểm đồ' },
+  { value: 'Nghịch phá', label: 'Nghịch phá' },
+  { value: 'Kỷ niệm', label: 'Kỷ niệm' }
+];
+
+function sectionToGrade(section: PageSection): Grade | null {
+  if (section === 'grade10') return 10;
+  if (section === 'grade11') return 11;
+  if (section === 'grade12') return 12;
+  return null;
+}
+
+function gradeToSection(grade: Grade): PageSection {
+  if (grade === 10) return 'grade10';
+  if (grade === 11) return 'grade11';
+  return 'grade12';
+}
 
 function readStoredSession(): AuthSession | null {
   try {
@@ -45,10 +82,12 @@ export function App() {
   const [session, setSession] = useState<AuthSession | null>(() => readStoredSession());
   const [site, setSite] = useState<SiteSettings | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
+  const [teachers, setTeachers] = useState<TeacherProfile[]>([]);
+  const [members, setMembers] = useState<MemberProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [activeGrade, setActiveGrade] = useState<Grade>(12);
+  const [activeSection, setActiveSection] = useState<PageSection>('home');
   const [activeTag, setActiveTag] = useState<TagFilter>('ALL');
 
   const [lightbox, setLightbox] = useState<{
@@ -58,6 +97,7 @@ export function App() {
   } | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [quickUnlockOpen, setQuickUnlockOpen] = useState(false);
+  const [profileModal, setProfileModal] = useState<ProfileModalTarget | null>(null);
   const [adminModal, setAdminModal] = useState<{ open: boolean; post: Post | null }>({
     open: false,
     post: null
@@ -104,6 +144,8 @@ export function App() {
         if (!active) return;
         setSite(res.site);
         setPosts(res.posts);
+        setTeachers(res.teachers);
+        setMembers(res.members);
         if (res.authExpired) {
           localStorage.removeItem(SESSION_KEY);
           sessionStorage.removeItem(SESSION_KEY);
@@ -142,21 +184,59 @@ export function App() {
     }));
   }, [posts, role, mediaPreviews]);
 
-  const gradeCounts = useMemo<Record<Grade, number>>(() => {
-    const counts: Record<Grade, number> = { 10: 0, 11: 0, 12: 0 };
+  const visibleTeachers = useMemo(() => {
+    const base = role === 'admin' ? teachers : teachers.filter((t) => !t.hidden);
+    if (Object.keys(mediaPreviews).length === 0) return base;
+    return base.map((t) => ({
+      ...t,
+      photoUrl: t.photoUrl ? (mediaPreviews[t.photoUrl] ?? t.photoUrl) : t.photoUrl
+    }));
+  }, [teachers, role, mediaPreviews]);
+
+  const visibleMembers = useMemo(() => {
+    const base = role === 'admin' ? members : members.filter((m) => !m.hidden);
+    if (Object.keys(mediaPreviews).length === 0) return base;
+    return base.map((m) => ({
+      ...m,
+      photoUrl: m.photoUrl ? (mediaPreviews[m.photoUrl] ?? m.photoUrl) : m.photoUrl
+    }));
+  }, [members, role, mediaPreviews]);
+
+  const sectionCounts = useMemo(() => {
+    const counts = {
+      teachers: visibleTeachers.length,
+      members: visibleMembers.length,
+      10: 0,
+      11: 0,
+      12: 0
+    };
     for (const p of visiblePosts) {
       counts[p.grade] += 1;
     }
     return counts;
-  }, [visiblePosts]);
+  }, [visiblePosts, visibleTeachers.length, visibleMembers.length]);
 
-  const filteredPosts = useMemo(
+  const recentPosts = useMemo(
     () =>
-      visiblePosts.filter(
-        (p) => p.grade === activeGrade && (activeTag === 'ALL' || p.tag === activeTag)
-      ),
-    [visiblePosts, activeGrade, activeTag]
+      [...visiblePosts]
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, 3),
+    [visiblePosts]
   );
+
+  const activeGrade = sectionToGrade(activeSection);
+
+  const filteredGradePosts = useMemo(() => {
+    if (!activeGrade) return [];
+    return visiblePosts.filter(
+      (p) => p.grade === activeGrade && (activeTag === 'ALL' || p.tag === activeTag)
+    );
+  }, [visiblePosts, activeGrade, activeTag]);
+
+  const nextMemberOrder = useMemo(() => {
+    if (members.length === 0) return 1;
+    return Math.max(...members.map((m) => m.orderNumber)) + 1;
+  }, [members]);
 
   function saveSession(next: AuthSession | null, remember = true) {
     setSession(next);
@@ -202,7 +282,7 @@ export function App() {
     try {
       const updated = await createPost(input, site, session, onProgress, registerPreview);
       setPosts(updated);
-      setActiveGrade(input.grade);
+      setActiveSection(gradeToSection(input.grade));
       setActiveTag('ALL');
       showNotice(
         session.mode === 'github'
@@ -241,6 +321,106 @@ export function App() {
         session.mode === 'github'
           ? 'Đã xóa bài viết khỏi kho GitHub.'
           : 'Đã xóa bài viết cục bộ.'
+      );
+    } catch (err) {
+      handleMutationError(err);
+    }
+  }
+
+  async function handleCreateTeacher(input: DraftTeacherInput) {
+    if (!site || !session) return;
+    try {
+      const updated = await createTeacher(input, site, session, registerPreview);
+      setTeachers(updated);
+      setActiveSection('teachers');
+      showNotice(
+        session.mode === 'github'
+          ? 'Đã thêm hồ sơ giáo viên lên GitHub.'
+          : 'Đã thêm hồ sơ giáo viên cục bộ.'
+      );
+    } catch (err) {
+      handleMutationError(err);
+    }
+  }
+
+  async function handleUpdateTeacher(
+    id: string,
+    patch: Partial<Omit<TeacherProfile, 'id' | 'createdAt'>>,
+    photoFile?: File
+  ) {
+    if (!site || !session) return;
+    try {
+      const updated = await updateTeacherAdmin(id, patch, site, session, photoFile, registerPreview);
+      setTeachers(updated);
+      showNotice(
+        session.mode === 'github'
+          ? 'Đã cập nhật hồ sơ giáo viên lên GitHub.'
+          : 'Đã cập nhật hồ sơ giáo viên cục bộ.'
+      );
+    } catch (err) {
+      handleMutationError(err);
+    }
+  }
+
+  async function handleDeleteTeacher(id: string) {
+    if (!site || !session) return;
+    try {
+      const updated = await deleteTeacherAdmin(id, site, session);
+      setTeachers(updated);
+      showNotice(
+        session.mode === 'github'
+          ? 'Đã xóa hồ sơ giáo viên khỏi GitHub.'
+          : 'Đã xóa hồ sơ giáo viên cục bộ.'
+      );
+    } catch (err) {
+      handleMutationError(err);
+    }
+  }
+
+  async function handleCreateMember(input: DraftMemberInput) {
+    if (!site || !session) return;
+    try {
+      const updated = await createMember(input, site, session, registerPreview);
+      setMembers(updated);
+      setActiveSection('members');
+      showNotice(
+        session.mode === 'github'
+          ? 'Đã thêm thành viên mới lên GitHub.'
+          : 'Đã thêm thành viên mới cục bộ.'
+      );
+    } catch (err) {
+      handleMutationError(err);
+    }
+  }
+
+  async function handleUpdateMember(
+    id: string,
+    patch: Partial<Omit<MemberProfile, 'id' | 'createdAt'>>,
+    photoFile?: File
+  ) {
+    if (!site || !session) return;
+    try {
+      const updated = await updateMemberAdmin(id, patch, site, session, photoFile, registerPreview);
+      setMembers(updated);
+      showNotice(
+        session.mode === 'github'
+          ? 'Đã cập nhật hồ sơ thành viên lên GitHub.'
+          : 'Đã cập nhật hồ sơ thành viên cục bộ.'
+      );
+    } catch (err) {
+      handleMutationError(err);
+    }
+  }
+
+  async function handleDeleteMember(id: string) {
+    if (!site || !session) return;
+    try {
+      const updated = await deleteMemberAdmin(id, site, session);
+      setMembers(updated);
+      showNotice(
+        session.mode === 'github'
+          ? 'Đã xóa hồ sơ thành viên khỏi GitHub.'
+          : 'Đã xóa hồ sơ thành viên cục bộ.'
       );
     } catch (err) {
       handleMutationError(err);
@@ -328,6 +508,20 @@ export function App() {
               >
                 + Đăng bài
               </button>
+              <button
+                type="button"
+                className="btn-ghost-dark"
+                onClick={() => setProfileModal({ kind: 'teacher', editing: null })}
+              >
+                + Giáo viên
+              </button>
+              <button
+                type="button"
+                className="btn-ghost-dark"
+                onClick={() => setProfileModal({ kind: 'member', editing: null })}
+              >
+                + Thành viên
+              </button>
               {role === 'admin' && (
                 <button
                   type="button"
@@ -355,7 +549,15 @@ export function App() {
           cohort={site.cohort}
           onSecretTrigger={() => setQuickUnlockOpen(true)}
         />
-        <HeroCover site={resolvedSite || site} />
+
+        <SectionNav
+          activeSection={activeSection}
+          counts={sectionCounts}
+          onSelectSection={(next) => {
+            setActiveSection(next);
+            setActiveTag('ALL');
+          }}
+        />
 
         {banner && session && (
           <div className="field-notice" role="status">
@@ -363,55 +565,143 @@ export function App() {
           </div>
         )}
 
-        <GradeTabs
-          activeGrade={activeGrade}
-          counts={gradeCounts}
-          activeTag={activeTag}
-          onSelectGrade={(g) => setActiveGrade(g)}
-          onSelectTag={(t) => setActiveTag(t)}
-        />
-
         <AnimatePresence mode="wait">
-          <motion.section
-            key={`${activeGrade}-${activeTag}`}
-            className="feed-list"
-            aria-label={`Dòng kỷ niệm Lớp ${activeGrade}`}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-          >
-            {filteredPosts.length === 0 ? (
-              <div className="empty-grade-card">
-                <p className="empty-eyebrow">CHƯƠNG LỚP {activeGrade}</p>
-                <h3>
-                  {gradeCounts[activeGrade] === 0
-                    ? `Ký ức Lớp ${activeGrade} đang được biên tập thêm`
-                    : `Chưa có bài thuộc chủ đề "${activeTag}" ở Lớp ${activeGrade}`}
-                </h3>
-                <p>
-                  {gradeCounts[activeGrade] === 0
-                    ? `Những mảnh ghép đầu tiên của năm lớp ${activeGrade} sẽ sớm xuất hiện trên ${site.title}.`
-                    : 'Chọn lại mục "Tất cả" để xem các bài viết khác của năm học này.'}
+          {activeSection === 'home' && (
+            <motion.div
+              key="home"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <HomeSection
+                site={resolvedSite || site}
+                role={role}
+                counts={sectionCounts}
+                recentPosts={recentPosts}
+                onNavigate={(sec) => {
+                  setActiveSection(sec);
+                  setActiveTag('ALL');
+                }}
+                onOpenMedia={(media, index, caption) => setLightbox({ media, index, caption })}
+                onManagePost={
+                  role === 'admin'
+                    ? (target) => setAdminModal({ open: true, post: target })
+                    : undefined
+                }
+              />
+            </motion.div>
+          )}
+
+          {activeSection === 'teachers' && (
+            <motion.div
+              key="teachers"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <TeachersSection
+                teachers={visibleTeachers}
+                role={role}
+                onManageTeacher={
+                  role === 'admin'
+                    ? (teacher) => setProfileModal({ kind: 'teacher', editing: teacher })
+                    : undefined
+                }
+              />
+            </motion.div>
+          )}
+
+          {activeSection === 'members' && (
+            <motion.div
+              key="members"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <MembersSection
+                members={visibleMembers}
+                role={role}
+                onManageMember={
+                  role === 'admin'
+                    ? (member) => setProfileModal({ kind: 'member', editing: member })
+                    : undefined
+                }
+              />
+            </motion.div>
+          )}
+
+          {activeGrade !== null && (
+            <motion.section
+              key={`grade-${activeGrade}-${activeTag}`}
+              className="section-block"
+              aria-label={`Dòng kỷ niệm Lớp ${activeGrade}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <header className="section-intro">
+                <p className="block-kicker">
+                  CHƯƠNG LỚP {activeGrade} · {sectionCounts[activeGrade]} BÀI ĐĂNG
                 </p>
+                <h2>Trang Lớp {activeGrade}</h2>
+              </header>
+
+              <div className="filter-strip" style={{ marginBottom: '20px' }}>
+                <div className="tag-chips" role="group" aria-label="Lọc theo chủ đề">
+                  {TAG_FILTERS.map((tag) => (
+                    <button
+                      key={tag.value}
+                      type="button"
+                      className={`tag-chip ${activeTag === tag.value ? 'active' : ''}`}
+                      onClick={() => setActiveTag(tag.value)}
+                    >
+                      {tag.label}
+                    </button>
+                  ))}
+                </div>
+                <span className="filter-note">CHẾ ĐỘ ĐỌC TẠP CHÍ</span>
               </div>
-            ) : (
-              filteredPosts.map((post, idx) => (
-                <PostCard
-                  key={post.id}
-                  post={post}
-                  role={role}
-                  index={idx}
-                  onOpenMedia={(media, index, caption) => setLightbox({ media, index, caption })}
-                  onManagePost={
-                    role === 'admin'
-                      ? (target) => setAdminModal({ open: true, post: target })
-                      : undefined
-                  }
-                />
-              ))
-            )}
-          </motion.section>
+
+              <div className="feed-list">
+                {filteredGradePosts.length === 0 ? (
+                  <div className="empty-grade-card">
+                    <p className="empty-eyebrow">CHƯƠNG LỚP {activeGrade}</p>
+                    <h3>
+                      {sectionCounts[activeGrade] === 0
+                        ? `Ký ức Lớp ${activeGrade} đang được biên tập thêm`
+                        : `Chưa có bài thuộc chủ đề “${activeTag}” ở Lớp ${activeGrade}`}
+                    </h3>
+                    <p>
+                      {sectionCounts[activeGrade] === 0
+                        ? `Những mảnh ghép đầu tiên của năm lớp ${activeGrade} sẽ sớm xuất hiện trên ${site.title}.`
+                        : 'Chọn lại mục “Tất cả” để xem các bài viết khác của năm học này.'}
+                    </p>
+                  </div>
+                ) : (
+                  filteredGradePosts.map((post, idx) => (
+                    <PostCard
+                      key={post.id}
+                      post={post}
+                      role={role}
+                      index={idx}
+                      onOpenMedia={(media, index, caption) =>
+                        setLightbox({ media, index, caption })
+                      }
+                      onManagePost={
+                        role === 'admin'
+                          ? (target) => setAdminModal({ open: true, post: target })
+                          : undefined
+                      }
+                    />
+                  ))
+                )}
+              </div>
+            </motion.section>
+          )}
         </AnimatePresence>
 
         <footer className="zine-footer">
@@ -434,9 +724,27 @@ export function App() {
       <AnimatePresence>
         {composerOpen && session && (
           <PostComposerModal
-            defaultGrade={activeGrade}
+            defaultGrade={activeGrade ?? 12}
             onSubmit={handleCreatePost}
             onClose={() => setComposerOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {profileModal && session && (
+          <ProfileFormModal
+            key={`${profileModal.kind}-${profileModal.editing?.id ?? 'new'}`}
+            target={profileModal}
+            role={role}
+            nextMemberOrder={nextMemberOrder}
+            onCreateTeacher={handleCreateTeacher}
+            onUpdateTeacher={handleUpdateTeacher}
+            onDeleteTeacher={handleDeleteTeacher}
+            onCreateMember={handleCreateMember}
+            onUpdateMember={handleUpdateMember}
+            onDeleteMember={handleDeleteMember}
+            onClose={() => setProfileModal(null)}
           />
         )}
       </AnimatePresence>
@@ -476,6 +784,8 @@ export function App() {
               loadInitialData(session).then((res) => {
                 setSite(res.site);
                 setPosts(res.posts);
+                setTeachers(res.teachers);
+                setMembers(res.members);
                 showNotice('Đã khôi phục dữ liệu mẫu gốc.');
               });
             }}

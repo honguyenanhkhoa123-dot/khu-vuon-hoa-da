@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 560" width="480" height="560">
+  <rect width="480" height="560" fill="#1e293b"/>
+  <g stroke="rgba(247,243,234,0.12)" fill="none" stroke-width="1.2">
+    <line x1="0" y1="140" x2="480" y2="140"/>
+    <line x1="0" y1="280" x2="480" y2="280"/>
+    <line x1="0" y1="420" x2="480" y2="420"/>
+    <line x1="160" y1="0" x2="160" y2="560"/>
+    <line x1="320" y1="0" x2="320" y2="560"/>
+  </g>
+  <g transform="translate(240 225)" stroke="#d9f99d" stroke-opacity="0.65" fill="none" stroke-width="2">
+    <polygon points="0,-78 68,-39 68,39 0,78 -68,39 -68,-39"/>
+    <circle cx="0" cy="0" r="38" stroke-dasharray="7 5"/>
+  </g>
+  <text x="40" y="64" font-family="monospace" font-size="13" fill="#d9f99d" letter-spacing="2">GIÁO VIÊN · 12 HÓA</text>
+  <text x="40" y="485" font-family="Georgia, serif" font-style="italic" font-size="30" fill="#f7f3ea">Chân dung thầy cô</text>
+  <text x="40" y="518" font-family="monospace" font-size="12" fill="rgba(247,243,234,0.65)">CẬP NHẬT ẢNH THẬT TRONG CỔNG BIÊN TẬP</text>
+</svg>

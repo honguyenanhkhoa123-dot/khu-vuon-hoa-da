@@ -1,5 +1,13 @@
 export type Grade = 10 | 11 | 12;
 
+export type PageSection =
+  | 'home'
+  | 'teachers'
+  | 'members'
+  | 'grade10'
+  | 'grade11'
+  | 'grade12';
+
 export type PostTag =
   | 'Ảnh lớp'
   | 'Sự kiện'
@@ -28,6 +36,30 @@ export interface Post {
   createdAt: string;
   hidden?: boolean;
   media: MediaItem[];
+}
+
+export interface TeacherProfile {
+  id: string;
+  name: string;
+  subject: string;
+  roleLabel?: string;
+  isHomeroom?: boolean;
+  quote: string;
+  photoUrl?: string;
+  createdAt: string;
+  hidden?: boolean;
+}
+
+export interface MemberProfile {
+  id: string;
+  orderNumber: number;
+  name: string;
+  nickname?: string;
+  roleLabel?: string;
+  quote: string;
+  photoUrl?: string;
+  createdAt: string;
+  hidden?: boolean;
 }
 
 export interface EncryptedVault {
@@ -70,4 +102,22 @@ export interface DraftPostInput {
   body: string;
   isSpoiler: boolean;
   files: File[];
+}
+
+export interface DraftTeacherInput {
+  name: string;
+  subject: string;
+  roleLabel?: string;
+  isHomeroom?: boolean;
+  quote: string;
+  photoFile?: File;
+}
+
+export interface DraftMemberInput {
+  orderNumber: number;
+  name: string;
+  nickname?: string;
+  roleLabel?: string;
+  quote: string;
+  photoFile?: File;
 }
