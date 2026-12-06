@@ -9,9 +9,9 @@
   "repoBranch": "main",
   "adminPasscodeHash": "65975636671d8bf827fb7d52323ff4528324f23c48d6a27ed0cc89aba2d2ad5f",
   "editorVault": {
-    "salt": "tcurV3x3/fcIhvupEYJ+DQ==",
-    "iv": "aaSnwL7fN9ASV+y3",
-    "ciphertext": "mAhd8RPPT/KxZb9mT5iET0xFPrwjgJ0Wg7QCpf8y5ODFN4hhCiD7ZfSW+KMzui/FReV0l1E5vqlDSO1JR7HhBKHibz53rD4gm/BO9X9Nj2oA3YikrHWY30+SAs/KQ2BxtGpnfLJ/mxoflxX7FQ==",
+    "salt": "QaxXePM7c1+uiY7XrrN03Q==",
+    "iv": "olqxlOvXST/f33Vv",
+    "ciphertext": "DoRlx2WmDJX3UPZVlusLGmSuobcOEf9jiwQBxjCVRkiC8nzD8g+tEP8mtB2CFGs31egH0tlP1aHXwB77LxBp0daQB3SwgIsi79gWj8PXiTNMsKdP2ceDP1va5xJIVtdBcO1jpp47chdy1sAR3g==",
     "iterations": 150000
   },
   "adminVault": {
